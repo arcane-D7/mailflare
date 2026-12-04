@@ -195,6 +195,9 @@ with open(file_list, encoding="utf-8", errors="replace") as fh:
         if not rel:
             continue
         key = "inbound/" + rel
+        # The file bucket keeps a <key>.meta.json sidecar next to every object; only objects count.
+        if rel.endswith(".meta.json"):
+            continue
         if key in referenced:
             continue
         orphans.append(key)

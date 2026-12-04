@@ -79,7 +79,8 @@ set_image_line() {
   backup="$COMPOSE_FILE.bak.$(date -u +%Y%m%dT%H%M%SZ)"
   cp -p "$COMPOSE_FILE" "$backup"
   log "compose file backup: $backup"
-  sed -i "s|^[[:space:]]*image:[[:space:]]*.*|\timage: $new|" "$COMPOSE_FILE"
+  # GNU sed: only the first image line (the app service), never the tunnel sidecar image.
+  sed -i "0,/^[[:space:]]*image:[[:space:]]*/s|^[[:space:]]*image:[[:space:]]*.*|\timage: $new|" "$COMPOSE_FILE"
   log "image line now: $(current_image)"
 }
 

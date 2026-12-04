@@ -46,6 +46,7 @@ EOF
 done
 
 log() { printf '%s backup-restic: %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')" "$*"; }
+here="$(cd "$(dirname "$0")" && pwd)"
 die() { log "ERROR: $*"; exit 1; }
 
 [ -f "$ENV_FILE" ] || die "$ENV_FILE not found (run install.sh or create it first)"
@@ -65,19 +66,9 @@ snapshot_mode="preset"
 if [ -n "${MFL_PRESET_SNAPSHOT:-}" ]; then
   SNAPSHOT="${MFL_PRESET_SNAPSHOT}"
   [ -f "$SNAPSHOT" ] || die "preset snapshot $SNAPSHOT not found"
-elif command -v docker >/dev/null 2>&1 && docker image inspect "mailflare:local" >/dev/null 2>&1; then
-  log "taking consistent SQLite snapshot with mailflare:local (better-sqlite3 backup API)"
-  if ! docker run --rm \
-      -v "$VOLUME:/data:ro" \
-      -v "$WORK_DIR:/backup" \
-      -e "SNAP=/backup/db-snapshot.sqlite" \
-      mailflare:local node -e '
-        const db = require("better-sqlite3")("/data/mailflare.sqlite", { readonly: true });
-        db.backup(process.env.SNAP).then(
-          () => { console.error("snapshot ok"); process.exit(0); },
-          (err) => { console.error(err.message); process.exit(5); }
-        );
-      ' 1>&2; then
+elif command -v docker >/dev/null 2>&1 && [ -x "$here/orphan-check.sh" ]; then
+  log "taking a consistent SQLite snapshot through orphan-check.sh (resolves the app image from the compose file)"
+  if ! "$here/orphan-check.sh" --json >/dev/null; then
     die "SQLite snapshot failed; backup aborted"
   fi
   snapshot_mode="fresh"
