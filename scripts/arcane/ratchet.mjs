@@ -42,25 +42,47 @@ function lintKeys(body) {
 }
 
 function testKeys(body) {
+	const lines = body.split(/\r?\n/);
 	const keys = new Set();
 	const filesFailing = new Set();
 	const filesWithCases = new Set();
-	let file = null;
-	for (const line of body.split(/\r?\n/)) {
+	let currentFile = null;
+	// The TAP reporter lists a file as one top-level unit, but a file with a
+	// single failing test can surface that test at top level too; the YAML
+	// block after the line carries the real file in `location:`.
+	const addCase = (index, name) => {
+		if (/\s# (SKIP|TODO)\s*$/.test(name)) return;
+		let file = currentFile;
+		for (let j = index + 1; j < Math.min(index + 40, lines.length); j += 1) {
+			const next = lines[j];
+			if (/^(ok|not ok|# Subtest)/.test(next)) break;
+			const location = /^\s+location: '?(.+?):\d+:\d+'?$/.exec(next);
+			if (location) {
+				file = relative(location[1]);
+				break;
+			}
+		}
+		file ??= "(unknown)";
+		keys.add(`${file}::${name.trim()}`);
+		filesWithCases.add(file);
+	};
+	for (let i = 0; i < lines.length; i += 1) {
+		const line = lines[i];
 		const top = /^(ok|not ok) \d+ - (.+)$/.exec(line);
 		if (top) {
-			file = relative(top[2]);
-			if (top[1] === "not ok") filesFailing.add(file);
+			const name = top[2].trim();
+			if (/\.(mjs|cjs|js|ts|tsx|cts|mts)$/.test(name)) {
+				currentFile = relative(name);
+				if (top[1] === "not ok") filesFailing.add(currentFile);
+			} else if (top[1] === "not ok") {
+				addCase(i, name);
+			}
 			continue;
 		}
 		const sub = /^\s+not ok \d+ - (.+)$/.exec(line);
-		// "# SKIP" and "# TODO" lines are not failures.
-		if (sub && file && !/\s# (SKIP|TODO)\s*$/.test(sub[1])) {
-			keys.add(`${file}::${sub[1].trim()}`);
-			filesWithCases.add(file);
-		}
+		if (sub) addCase(i, sub[1]);
 	}
-	// A file that fails as a whole (import or syntax error) has no failing cases.
+	// A file that fails as a whole (import, syntax or bundling error) has no failing case of its own.
 	for (const failing of filesFailing) if (!filesWithCases.has(failing)) keys.add(`${failing}::(file)`);
 	return keys;
 }
