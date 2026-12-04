@@ -49,9 +49,15 @@ test("request bodies keep the 30 MiB cap at the default and grow with a raised l
 	assert.ok(requestBodyLimit(50) >= (50 * MB * 4) / 3, "room for a base64 JSON body of the largest allowed file");
 });
 
-test("Cloudflare sends files over 3 MB, or past the 5 MiB message cap, as links", () => {
-	assert.deepEqual(planAttachmentDelivery("cloudflare", [2 * MB, 4 * MB], 10_000), [false, true]);
-	assert.deepEqual(planAttachmentDelivery("cloudflare", [2_900_000, 2_900_000], 10_000), [false, true], "the second file would push the message past 5 MiB");
+test("Cloudflare sends files over 3 MB as links and keeps small files attached up to the raised message cap", () => {
+	assert.deepEqual(planAttachmentDelivery("cloudflare", [2 * MB, 4 * MB], 10_000), [false, true], "4 MB is past the 3 MB link threshold");
+	assert.deepEqual(planAttachmentDelivery("cloudflare", [2_900_000, 2_900_000], 10_000), [false, false], "both fit under the raised cap");
+});
+
+test("the Cloudflare message plan stays at or under 25 MiB of raw MIME: the seventh near-3 MB file and a big base message go as links", () => {
+	assert.deepEqual(planAttachmentDelivery("cloudflare", Array(7).fill(2_900_000), 10_000), [false, false, false, false, false, false, true], "six near-3 MB files fill the budget, the seventh links");
+	assert.deepEqual(planAttachmentDelivery("cloudflare", [2 * MB], 25_500_000), [true], "the base message already fills most of the cap");
+	assert.deepEqual(planAttachmentDelivery("cloudflare", [2 * MB], 22_000_000), [false]);
 });
 
 test("Resend and SES keep files up to 20 MB attached and link anything past it", () => {
