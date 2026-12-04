@@ -7,8 +7,9 @@ import type { SharedFileLink } from "./shared-file-notice";
 import { createTranslator, defaultTranslator, loadMessages, resolveLocale } from "@/lib/i18n/utils";
 import type { Translator } from "@/lib/i18n/utils";
 
-const GENERAL_MESSAGE_LIMIT_BYTES = 5 * 1024 * 1024;
 const MIME_SAFETY_MARGIN_BYTES = 256 * 1024;
+/** Cloudflare Email Sending caps a raw MIME message at 25 MiB; the margin keeps the prepared message under it. */
+const GENERAL_MESSAGE_LIMIT_BYTES = 25 * 1024 * 1024 - MIME_SAFETY_MARGIN_BYTES;
 
 /** The sender's catalog through the static assets binding; English when it is unset or cannot be read. */
 async function senderTranslator(env: CloudflareEnv, value: string | undefined): Promise<Translator> {
@@ -22,7 +23,7 @@ async function senderTranslator(env: CloudflareEnv, value: string | undefined): 
 
 /**
  * Files the provider cannot carry in the message go out as Shared Files download links (filename and size kept)
- * instead of failing the send. Cloudflare has a 5 MiB message cap; for other providers see `planAttachmentDelivery`.
+ * instead of failing the send. Cloudflare has a 25 MiB message cap; for other providers see `planAttachmentDelivery`.
  */
 export async function prepareOutboundAttachments(
 	env: CloudflareEnv,
@@ -48,14 +49,14 @@ export async function prepareOutboundAttachments(
 	}
 	const cloudflare = provider === "cloudflare";
 	if (!linked.length) {
-		if (cloudflare && estimatedSize > GENERAL_MESSAGE_LIMIT_BYTES - MIME_SAFETY_MARGIN_BYTES) throw new Error("Message exceeds Cloudflare's 5 MiB email size limit");
+		if (cloudflare && estimatedSize > GENERAL_MESSAGE_LIMIT_BYTES - MIME_SAFETY_MARGIN_BYTES) throw new Error("Message exceeds Cloudflare's 25 MiB email size limit");
 		return { attachments: direct, html: message.html, text: message.text };
 	}
 	const notice = sharedFileNotice(linked, SHARED_ATTACHMENT_LINK_DAYS, await senderTranslator(env, message.locale));
 	const text = notice.textBlock(message.text);
 	const html = `${message.html ?? ""}${notice.htmlBlock}`;
 	if (cloudflare && estimatedSize + encoder.encode(notice.text + notice.html + notice.intro + notice.intro).byteLength + 4096 > GENERAL_MESSAGE_LIMIT_BYTES - MIME_SAFETY_MARGIN_BYTES) {
-		throw new Error("Message exceeds Cloudflare's 5 MiB email size limit even with download links");
+		throw new Error("Message exceeds Cloudflare's 25 MiB email size limit even with download links");
 	}
 	return { attachments: direct, html, text };
 }

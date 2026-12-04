@@ -246,7 +246,7 @@ async function deliverEmail(env: CloudflareEnv, delivery: PreparedDelivery): Pro
 		}
 		const toAddr = joinEmailAddressList(to);
 		const provider = await getOutboundProviderConfig(env, from);
-		// Files the provider cannot carry (Cloudflare's 5 MiB cap, or past 25 MB on Resend/SES)
+		// Files the provider cannot carry (Cloudflare's 25 MiB cap, or past 25 MB on Resend/SES)
 		// go out as download links; the admin's outgoing limit still applies.
 		const prepared = await prepareOutboundAttachments(env, provider.provider, attachments, {
 			subject: input.subject,
