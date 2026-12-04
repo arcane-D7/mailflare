@@ -22,6 +22,10 @@ function result(value: unknown, isError = false) {
 	return { content: [{ type: "text" as const, text: JSON.stringify(value) }], isError };
 }
 
+// A route handler that falls through without returning leaves `undefined`;
+// report it as a failed request instead of trusting the type.
+const noRouteResponse = () => new Response(JSON.stringify({ error: "Empty response from the API route" }), { status: 500, headers: { "Content-Type": "application/json" } });
+
 async function responseResult(response: Response) {
 	const data: unknown = await response.json().catch(() => ({ error: "Request failed" }));
 	return result({ status: response.status, data }, !response.ok);
@@ -49,8 +53,8 @@ export function registerAdminMcpTools(server: McpServer, principal: McpPrincipal
 				case "get": return responseResult(await getDomain(adminRequest(baseUrl, path, authorization), { params: Promise.resolve({ id: id! }) }));
 				case "create": return responseResult(await createDomain(adminRequest(baseUrl, path, authorization, "POST", data ?? {})));
 				case "delete": return responseResult(await deleteDomain(adminRequest(baseUrl, path, authorization, "DELETE", data), { params: Promise.resolve({ id: id! }) }));
-				case "delete_preview": return responseResult(await previewDomainDeletion(adminRequest(baseUrl, `${path}/deletion`, authorization), { params: Promise.resolve({ id: id! }) }));
-				case "cancel_delete": return responseResult(await cancelDomainDeletion(adminRequest(baseUrl, `${path}/deletion`, authorization, "DELETE"), { params: Promise.resolve({ id: id! }) }));
+				case "delete_preview": return responseResult((await previewDomainDeletion(adminRequest(baseUrl, `${path}/deletion`, authorization), { params: Promise.resolve({ id: id! }) })) ?? noRouteResponse());
+				case "cancel_delete": return responseResult((await cancelDomainDeletion(adminRequest(baseUrl, `${path}/deletion`, authorization, "DELETE"), { params: Promise.resolve({ id: id! }) })) ?? noRouteResponse());
 				case "dns": return responseResult(await getDomainDns(adminRequest(baseUrl, `${path}/dns`, authorization), { params: Promise.resolve({ id: id! }) }));
 				case "setup_dns": return responseResult(await setupDomainDns(adminRequest(baseUrl, `${path}/dns/setup`, authorization, "POST", data ?? {}), { params: Promise.resolve({ id: id! }) }));
 				default: return result({ error: "Unknown action" }, true);
