@@ -2,3 +2,7 @@
 drizzle/migrations/meta/*_snapshot.json linguist-generated=true
 drizzle/migrations-pg/meta/*_snapshot.json linguist-generated=true
 drizzle/migrations-mysql/meta/*_snapshot.json linguist-generated=true
+
+# Shell scripts must keep LF line endings (the cron host runs bash on Linux).
+*.sh text eol=lf
+*.md text eol=lf
