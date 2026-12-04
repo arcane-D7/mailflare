@@ -24,9 +24,11 @@ for arg in "$@"; do
       cat <<EOF
 Usage: backup-restic.sh [--dry-run] [--check] [--skip-forget]
 
-Reads $ENV_FILE (must define RESTIC_REPOSITORY, AWS_ACCESS_KEY_ID,
-AWS_SECRET_ACCESS_KEY and RESTIC_PASSWORD_FILE pointing at a file inside
-$BASE_DIR, e.g. $BASE_DIR/backup-password) and backs up:
+Reads $ENV_FILE (RESTIC_REPOSITORY, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+and RESTIC_PASSWORD_FILE pointing at a file inside $BASE_DIR, e.g.
+$BASE_DIR/backup-password). While RESTIC_REPOSITORY or the R2 key is empty or
+CHANGE_ME, writes a local tar.gz under $WORK_DIR/local instead (last 3 kept).
+Backs up:
   - $WORK_DIR (the consistent SQLite snapshot, taken fresh here)
   - the blobs directory of the mailflare-data volume
   - docker-compose.yml and .env.docker
@@ -55,10 +57,19 @@ set -a
 # shellcheck disable=SC1090
 . "$ENV_FILE"
 set +a
-: "${RESTIC_REPOSITORY:?RESTIC_REPOSITORY must be set in $ENV_FILE}"
-: "${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID must be set in $ENV_FILE}"
-: "${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY must be set in $ENV_FILE}"
-: "${RESTIC_PASSWORD_FILE:?RESTIC_PASSWORD_FILE must be set in $ENV_FILE}"
+# Until the off-site repository is configured (RESTIC_REPOSITORY empty or still
+# a placeholder), the script falls back to a local-only archive on the
+# same disk: a real pre-update safety net, but no protection against disk loss.
+LOCAL_MODE=0
+case "${RESTIC_REPOSITORY:-}" in ""|CHANGE_ME*|"<"*) LOCAL_MODE=1 ;; esac
+case "${AWS_ACCESS_KEY_ID:-}" in ""|CHANGE_ME*|"<"*) LOCAL_MODE=1 ;; esac
+case "${AWS_SECRET_ACCESS_KEY:-}" in ""|CHANGE_ME*|"<"*) LOCAL_MODE=1 ;; esac
+if [ "$LOCAL_MODE" -eq 0 ]; then
+  : "${RESTIC_REPOSITORY:?RESTIC_REPOSITORY must be set in $ENV_FILE}"
+  : "${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID must be set in $ENV_FILE}"
+  : "${AWS_SECRET_ACCESS_KEY:?AWS_SECRET_ACCESS_KEY must be set in $ENV_FILE}"
+  : "${RESTIC_PASSWORD_FILE:?RESTIC_PASSWORD_FILE must be set in $ENV_FILE}"
+fi
 
 # The database snapshot is a prerequisite: take a fresh consistent copy.
 mkdir -p "$WORK_DIR"
@@ -77,6 +88,36 @@ else
   log "no docker mailflare image, reusing existing snapshot $SNAPSHOT"
 fi
 log "snapshot mode: $snapshot_mode ($SNAPSHOT)"
+
+if [ "$LOCAL_MODE" -eq 1 ]; then
+  # Local-only mode: one tar.gz with the snapshot, the blobs, compose and env.
+  local_dir="$WORK_DIR/local"
+  mkdir -p "$local_dir"
+  stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+  archive="mailflare-$stamp.tar.gz"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    log "dry-run: local-only mode would write $local_dir/$archive (db snapshot, blobs, docker-compose.yml, .env.docker)"
+    exit 0
+  fi
+  if [ "$RUN_CHECK" -eq 1 ]; then
+    newest="$(ls -1t "$local_dir"/mailflare-*.tar.gz 2>/dev/null | head -1)"
+    [ -n "$newest" ] || die "local-only mode: no archive to check in $local_dir"
+    tar tzf "$newest" >/dev/null || die "local archive $(basename "$newest") is not readable"
+    log "check ok: $(basename "$newest")"
+    exit 0
+  fi
+  app_image="$(grep -m1 -E '^[[:space:]]*image:' "$BASE_DIR/docker-compose.yml" | sed 's/.*image:[[:space:]]*//')"
+  [ -n "$app_image" ] || die "local-only mode: cannot find the app image in $BASE_DIR/docker-compose.yml"
+  docker run --rm --user 0:0 \
+    -v "$VOLUME:/data:ro" \
+    -v "$WORK_DIR:/backup:ro" \
+    -v "$BASE_DIR:/source:ro" \
+    -v "$local_dir:/out" \
+    "$app_image" sh -c "tar czf /out/$archive -C / backup/db-snapshot.sqlite source/docker-compose.yml source/.env.docker data/blobs"
+  ls -1t "$local_dir"/mailflare-*.tar.gz 2>/dev/null | tail -n +4 | while IFS= read -r old; do rm -f "$old"; done
+  log "WARNING: local-only backup written to $local_dir/$archive (same disk, last 3 kept); configure R2 in $ENV_FILE for off-site copies"
+  exit 0
+fi
 
 # Paths to back up, host side. The blobs live inside the volume; when restic
 # runs through docker the volume itself is mounted read-only.
