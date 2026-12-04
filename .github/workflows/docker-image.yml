@@ -31,10 +31,25 @@ jobs:
       - run: npm ci
       # Lint, the type check and one test read the generated migration bundle.
       - run: npm run db:bundle
-      - run: npm run lint
+      # Upstream main is red on lint and on part of the test suite. The two
+      # ratchets fail only on failures that are not in the committed baselines
+      # under .github/arcane/; never add a failure caused by an arcane patch.
+      - run: npm run lint > lint.log 2>&1 || true
+      - run: node scripts/arcane/ratchet.mjs lint lint.log
       - run: npx tsc --noEmit
-      - run: node --test tests/*.test.mjs
+      - run: node --test tests/*.test.mjs > test.log 2>&1 || true
+      - run: node scripts/arcane/ratchet.mjs test test.log
       - run: npm run build
+      - name: Gate logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gate-logs
+          path: |
+            lint.log
+            test.log
+          if-no-files-found: ignore
+          retention-days: 14
 
   build:
     # Update Mailflare copies .github/workflows into every installation
