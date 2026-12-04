@@ -44,13 +44,11 @@ jobs:
       # test that fails again.
       - name: Retest the failing files once
         run: |
-          files="$(node scripts/arcane/ratchet.mjs test test.log --list-files | tr '
-' ' ')"
+          files="$(node scripts/arcane/ratchet.mjs test test.log --list-files | xargs)"
           if [ -n "$files" ]; then
             node --test --test-reporter=tap $files > retest.log 2>&1 || true
           else
-            printf 'TAP version 13
-' > retest.log
+            : > retest.log
           fi
       - run: node scripts/arcane/ratchet.mjs test test.log --retest retest.log
       - run: npm run build
