@@ -61,9 +61,9 @@ set +a
 # a placeholder), the script falls back to a local-only archive on the
 # same disk: a real pre-update safety net, but no protection against disk loss.
 LOCAL_MODE=0
-case "${RESTIC_REPOSITORY:-}" in ""|CHANGE_ME*|"<"*) LOCAL_MODE=1 ;; esac
-case "${AWS_ACCESS_KEY_ID:-}" in ""|CHANGE_ME*|"<"*) LOCAL_MODE=1 ;; esac
-case "${AWS_SECRET_ACCESS_KEY:-}" in ""|CHANGE_ME*|"<"*) LOCAL_MODE=1 ;; esac
+case "${RESTIC_REPOSITORY:-}" in ""|CHANGE_ME*|"<"*|replace-with*) LOCAL_MODE=1 ;; esac
+case "${AWS_ACCESS_KEY_ID:-}" in ""|CHANGE_ME*|"<"*|replace-with*) LOCAL_MODE=1 ;; esac
+case "${AWS_SECRET_ACCESS_KEY:-}" in ""|CHANGE_ME*|"<"*|replace-with*) LOCAL_MODE=1 ;; esac
 if [ "$LOCAL_MODE" -eq 0 ]; then
   : "${RESTIC_REPOSITORY:?RESTIC_REPOSITORY must be set in $ENV_FILE}"
   : "${AWS_ACCESS_KEY_ID:?AWS_ACCESS_KEY_ID must be set in $ENV_FILE}"

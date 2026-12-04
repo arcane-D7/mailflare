@@ -113,9 +113,9 @@ if [ ! -f "$BACKUP_ENV" ]; then
 # restic configuration for backup-restic.sh. Fill every placeholder, then keep
 # this file at chmod 600. It is included in the (encrypted) restic repo itself.
 # R2 example: s3:https://<cloudflare-account-id>.r2.cloudflarestorage.com/mailflare-backups
-RESTIC_REPOSITORY=<replace-with-repository, e.g. s3:https://ACCOUNT.r2.cloudflarestorage.com/mailflare-backups>
-AWS_ACCESS_KEY_ID=<replace-with-r2-access-key-id>
-AWS_SECRET_ACCESS_KEY=<replace-with-r2-secret-access-key>
+RESTIC_REPOSITORY="replace-with-repository, e.g. s3:https://ACCOUNT.r2.cloudflarestorage.com/mailflare-backups"
+AWS_ACCESS_KEY_ID="replace-with-r2-access-key-id"
+AWS_SECRET_ACCESS_KEY="replace-with-r2-secret-access-key"
 # Points at the password file created by install.sh; do not lose it: the repo
 # is unreadable without it.
 RESTIC_PASSWORD_FILE=/srv/mailflare/backup-password
