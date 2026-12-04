@@ -75,7 +75,7 @@ Threaded reply:
 | Outgoing per file and total | Admin sets on **General**: 1 MB up to 25 MB (Workers) or 50 MB (Node/Docker); default 25 MB |
 | Incoming | 25 MB decoded attachments (and a count limit), else rejected. Cloudflare also caps the raw message at 25 MiB. |
 
-**Cloudflare sending** caps the whole message at 5 MiB (25 MiB to verified addresses), 50 recipients, 998-character subject and 16 KB headers. Files over 3 MB, or over the message budget, become download links valid 30 days. **Anyone with the link can download.** Admins can change the sentence above the links on **General** (`{days}` is the lifetime; empty removes the sentence, not the links). It defaults to the sender's language.
+**Cloudflare sending** caps the whole message at 25 MiB, 50 recipients, 998-character subject and 16 KB headers. Files over 3 MB, or over the message budget, become download links valid 30 days. **Anyone with the link can download.** Admins can change the sentence above the links on **General** (`{days}` is the lifetime; empty removes the sentence, not the links). It defaults to the sender's language.
 
 Resend and SES attach files directly, and use links above 20 MB.
 
