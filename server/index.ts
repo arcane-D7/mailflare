@@ -20,6 +20,7 @@ import { isRealtimeOriginAllowed } from "./runtime/realtime-origin";
 import { serveFetch } from "./runtime/fetch-adapter";
 import { installPublicFetch } from "./runtime/public-fetch";
 import { applyMigrations } from "./runtime/migrate";
+import { recoverOrphanedInbound, recoverScheduledSends } from "./runtime/recover";
 import { startScheduler } from "./runtime/scheduler";
 import { startSmtpListener } from "./runtime/smtp";
 
@@ -53,6 +54,13 @@ async function main() {
 	runtime.agentQueue.setConsumer(async (body) => {
 		if (typeof body === "object" && body !== null && (body as { kind?: unknown }).kind === "agent.draft" && typeof (body as { jobId?: unknown }).jobId === "string") await processAgentDraftJob(env, (body as { jobId: string }).jobId);
 	});
+
+	// Queue messages live in memory in this runtime, so a restart dropped any
+	// still pending ones. Recover them now; a failure must not delay the boot.
+	// The consumers re-check the database, so a recovered message cannot be
+	// applied twice, and neither pass may delay the server from listening.
+	void recoverOrphanedInbound(env).catch((error) => console.error("Inbound recovery failed", error));
+	void recoverScheduledSends(env).catch((error) => console.error("Scheduled send recovery failed", error));
 
 	const app = next({ dev, dir: process.cwd(), hostname: host, port });
 	const handle = app.getRequestHandler();
