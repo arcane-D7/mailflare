@@ -1,4 +1,7 @@
 # test baseline: known failures inherited from upstream. Never add a failure caused by an arcane patch.
+# Timing-bound upstream test (a 100 ms budget in the vCard decoder): the shared GitHub runner
+# takes 102 to 125 ms, in the full suite and alone (runs 47252734564 and 47255274538).
+# Not caused by an arcane patch; contacts-vcard is untouched upstream code.
 tests/aws-credentials-panel.test.mjs::a refusal body that carries no report leaves the panel as it was
 tests/aws-credentials-panel.test.mjs::a save the server refuses shows the missing permissions and the IAM policy
 tests/aws-credentials-panel.test.mjs::a successful save keeps the credentials row and drops the refusal block
@@ -15,3 +18,4 @@ tests/message-split-hover-actions.test.mjs::the compact rail keeps a small prima
 tests/message-undo-toast-ui.test.mjs::the stack anchors in the content column, clears the mobile compose button and is keyboard reachable
 tests/mutation-origin.test.mjs::every cookie-authenticated mutation handler resolves its user through the guarded session helper
 tests/pwa-safe-area.test.mjs::every full-viewport app shell uses the safe-area utility
+tests/contacts-vcard.test.mjs::quoted-printable soft breaks join in one pass and stay bounded
