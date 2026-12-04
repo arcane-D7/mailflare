@@ -140,14 +140,19 @@ if [ -n "$PRESET_FILES_LIST" ]; then
 elif [ "$DRY_RUN" -eq 1 ] && [ -f "$FILE_LIST" ]; then
   log "dry-run: reusing existing file list $FILE_LIST"
 else
-  # Mounting WORK_DIR also at /out: output goes to disk, not stdout.
-  if ! docker run --rm \
-      -v "$VOLUME:/data:ro" \
-      -v "$WORK_DIR:/out" \
-      alpine sh -c '
+  # Mounting WORK_DIR also at /out: output goes to disk, not stdout. Prefer the app
+  # image (already present, right architecture); alpine only as a fallback.
+  list_image="${image:-}"
+  if [ -z "$list_image" ] || ! docker image inspect "$list_image" >/dev/null 2>&1; then
+    list_image="alpine"
+  fi
+  # A fresh volume has no blobs/inbound directory until the first raw arrives: that is zero files, not an error.
+  if ! docker run --rm       -v "$VOLUME:/data:ro"       -v "$WORK_DIR:/out"       "$list_image" sh -c '
+        if [ ! -d /data/blobs/inbound ]; then : > /out/inbound-files.txt; exit 0; fi
         cd /data/blobs/inbound || exit 3
         find . -type f | sed "s|^\./||" | while IFS= read -r p; do
-          printf "%s %s\n" "$(stat -c %Y "$p" 2>/dev/null || echo 0)" "$p"
+          printf "%s %s
+" "$(stat -c %Y "$p" 2>/dev/null || echo 0)" "$p"
         done > /out/inbound-files.txt
       ' 1>&2; then
     die "listing inbound files failed (pull alpine once: docker pull alpine)"
