@@ -147,7 +147,10 @@ else
     list_image="alpine"
   fi
   # A fresh volume has no blobs/inbound directory until the first raw arrives: that is zero files, not an error.
-  if ! docker run --rm --user 0:0 \n      -v "$VOLUME:/data:ro" \n      -v "$WORK_DIR:/out" \n      "$list_image" sh -c '
+  if ! docker run --rm --user 0:0 \
+      -v "$VOLUME:/data:ro" \
+      -v "$WORK_DIR:/out" \
+      "$list_image" sh -c '
         if [ ! -d /data/blobs/inbound ]; then : > /out/inbound-files.txt; exit 0; fi
         cd /data/blobs/inbound || exit 3
         find . -type f | sed "s|^\./||" | while IFS= read -r p; do
