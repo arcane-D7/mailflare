@@ -13,7 +13,7 @@ Follow the [setup steps](providers.md#set-up-a-provider) with the Cloudflare car
 
 ## Large attachments
 
-Cloudflare caps a message at 5 MiB, so large files are sent as [download links](api.md#size-limits).
+Cloudflare caps a message at 25 MiB, so files above the 3 MB link threshold are sent as [download links](api.md#size-limits).
 
 ## Clean up
 

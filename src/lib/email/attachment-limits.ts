@@ -20,8 +20,9 @@ export function clampOutboundAttachmentMb(value: number | null | undefined, node
 }
 
 const LEGACY_REQUEST_BODY_BYTES = 30 * 1024 * 1024;
-const CLOUDFLARE_MESSAGE_LIMIT_BYTES = 5 * 1024 * 1024;
 const MIME_SAFETY_MARGIN_BYTES = 256 * 1024;
+/** Cloudflare Email Sending caps a raw MIME message at 25 MiB; the margin keeps the planned message under it. */
+const CLOUDFLARE_MESSAGE_LIMIT_BYTES = 25 * 1024 * 1024 - MIME_SAFETY_MARGIN_BYTES;
 /** Resend and SES attach directly up to 20 MB: encoding grows a file by a third, and many receiving servers refuse messages over about 25 MB. Larger files go as download links. */
 const OTHER_PROVIDER_ATTACHMENT_BYTES = 20_000_000;
 

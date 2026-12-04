@@ -4,6 +4,7 @@ name: Docker image
 # a native runner (no QEMU), then the merge job joins them into one multi-arch tag.
 
 on:
+  pull_request:
   push:
     branches: [main]
   workflow_dispatch:
@@ -12,11 +13,50 @@ permissions:
   contents: read
 
 jobs:
+  checks:
+    # Moved from checks.yml so the image below only publishes after lint,
+    # the type check, the unit tests and the build pass; pull requests run
+    # the same steps.
+    # Update Mailflare copies .github/workflows into every installation
+    # repository; this keeps the checks from running (and using Actions
+    # minutes) there.
+    if: github.repository == 'hieunc229/mailflare' || github.repository == 'arcane-D7/mailflare'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Lint, the type check and one test read the generated migration bundle.
+      - run: npm run db:bundle
+      # Upstream main is red on lint and on part of the test suite. The two
+      # ratchets fail only on failures that are not in the committed baselines
+      # under .github/arcane/; never add a failure caused by an arcane patch.
+      - run: npm run lint > lint.log 2>&1 || true
+      - run: node scripts/arcane/ratchet.mjs lint lint.log
+      - run: npx tsc --noEmit
+      - run: node --test tests/*.test.mjs > test.log 2>&1 || true
+      - run: node scripts/arcane/ratchet.mjs test test.log
+      - run: npm run build
+      - name: Gate logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: gate-logs
+          path: |
+            lint.log
+            test.log
+          if-no-files-found: ignore
+          retention-days: 14
+
   build:
     # Update Mailflare copies .github/workflows into every installation
     # repository; this keeps the image from being built (and using Actions
-    # minutes) there.
-    if: github.repository == 'hieunc229/mailflare'
+    # minutes) there. Pull requests run the checks only, no image.
+    if: (github.repository == 'hieunc229/mailflare' || github.repository == 'arcane-D7/mailflare') && github.event_name != 'pull_request'
+    needs: checks
     strategy:
       fail-fast: false
       matrix:
@@ -80,7 +120,7 @@ jobs:
           retention-days: 1
 
   merge:
-    if: github.repository == 'hieunc229/mailflare'
+    if: github.repository == 'hieunc229/mailflare' || github.repository == 'arcane-D7/mailflare'
     runs-on: ubuntu-24.04
     needs: build
     permissions:

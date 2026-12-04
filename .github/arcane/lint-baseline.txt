@@ -1,0 +1,7 @@
+# lint baseline: known failures inherited from upstream. Never add a failure caused by an arcane patch.
+src/app/(admin)/domains/ResendKeyRow.tsx|react(immutability)
+src/app/(admin)/domains/setup-snapshot-context.ts|react(immutability)
+src/components/messages/message-folder-page.tsx|react(immutability)
+src/components/messages/use-message-thread.ts|react(set-state-in-effect)
+src/components/messages/use-show-full-recipient-addresses.ts|react(set-state-in-effect)
+tests/vercel-runtime.test.mjs|next(no-assign-module-variable)

@@ -1,0 +1,2 @@
+# test baseline: known failures inherited from upstream, measured on the fork CI runner.
+# Empty on purpose until the first CI run lists them; never add a failure caused by an arcane patch.
