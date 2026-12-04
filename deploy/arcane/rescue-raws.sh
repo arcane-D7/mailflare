@@ -149,7 +149,7 @@ copy_via_docker() {
 }
 
 count_via_docker() {
-  docker run --rm -v "$VOLUME:/data:ro" "$1" sh -c "find /data/blobs/inbound -type f -mmin +$age_min | wc -l"
+  docker run --rm --user 0:0 -v "$VOLUME:/data:ro" "$1" sh -c "find /data/blobs/inbound -type f -mmin +$age_min | wc -l"
 }
 
 img="$(pick_image)"
